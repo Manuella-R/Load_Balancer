@@ -1,0 +1,4 @@
+-r balancer/requirements.txt
+pytest>=8.0
+aiohttp>=3.9
+matplotlib>=3.8

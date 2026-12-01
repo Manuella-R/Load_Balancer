@@ -1,0 +1,67 @@
+# Three backend servers + one load balancer that can start/stop more of them.
+#   docker compose up --build        (or: make up)
+name: load-balancer
+
+x-server: &server
+  build: ./server
+  image: lb-server:latest              # the balancer starts extra servers from this image
+  networks: [lb_net]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:5000/heartbeat', timeout=2)"]
+    interval: 3s
+    timeout: 3s
+    retries: 5
+    start_period: 2s
+
+services:
+  server1:
+    <<: *server
+    container_name: server1
+    environment: { SERVER_ID: "1" }
+  server2:
+    <<: *server
+    container_name: server2
+    environment: { SERVER_ID: "2" }
+  server3:
+    <<: *server
+    container_name: server3
+    environment: { SERVER_ID: "3" }
+
+  load_balancer:
+    build: ./balancer
+    container_name: load_balancer
+    ports: ["5000:5000"]
+    networks: [lb_net]
+    depends_on:
+      server1: { condition: service_healthy }
+      server2: { condition: service_healthy }
+      server3: { condition: service_healthy }
+    environment:
+      INITIAL_SERVERS: "server1,server2,server3"
+      SPAWN_MODE: docker                # docker | local | none
+      SERVER_IMAGE: lb-server:latest
+      DOCKER_NETWORK: lb_net
+      # Tunables (defaults shown). See README for what each one does.
+      # RING_SLOTS: 65536
+      # VIRTUAL_NODES: 200
+      # HASH_FUNC: md5
+      # HEARTBEAT_INTERVAL: 2
+      # HEALTH_FALL: 3
+      # HEALTH_RISE: 2
+      # AUTO_RESPAWN: "true"
+      # ADMIN_TOKEN: change-me           # protects /add and /rm
+    volumes:
+      # Lets the balancer run `docker run` / `docker rm` for the servers.
+      # This is root-equivalent access to the host: never expose port 5000
+      # to an untrusted network without setting ADMIN_TOKEN.
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:5000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  lb_net:
+    name: lb_net                        # fixed name so DOCKER_NETWORK matches (compose would prefix it otherwise)

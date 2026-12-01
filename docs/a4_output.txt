@@ -1,0 +1,25 @@
+1) Hash functions, 3 servers, 10 000 sequential request ids
+hash        slots    K    server1 server2 server3      CV%
+quadratic     512    9       8435     470    1095    108.5
+quadratic     512   50       4923    1875    3202     37.4
+quadratic   65536  200       9776      65     159    136.7
+md5           512    9       2398    3296    4306     23.4
+md5           512   50       3283    3716    3001      8.8
+md5         65536  200       3673    3078    3249      7.5
+
+2) Imbalance vs virtual nodes per server (md5, 65536 slots, 200 random server sets)
+    K   3 servers CV%   6 servers CV%   fit ~ 72/sqrt(K)
+    1            68.2            78.7         72.0
+    5            29.7            37.7         32.2
+   10            23.4            26.2         22.8
+   25            14.7            16.6         14.4
+   50             9.6            11.7         10.2
+  100             7.2             8.7          7.2
+  200             5.0             6.4          5.1
+  500             3.3             4.0          3.2
+
+3) Adding a 4th server: keys that change server
+   hash % N         :  75.0%   (theory: 1 - 1/4 = 75%)
+   consistent hash  :  25.4%   (theory: 1/4 = 25%)   moved to someone other than the new server: 0
+
+saved /home/claude/Load-Balancer/docs/images/a4_hash_analysis.png
